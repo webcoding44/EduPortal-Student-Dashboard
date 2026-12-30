@@ -4,10 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { CalendarDays, Quote } from "lucide-react";
-import { quotes, schedule } from "./data";
+import {
+  formatMockDate,
+  getTodayScheduleRows,
+  MOCK_TODAY,
+  motivationalQuotes,
+  studentProfile,
+} from "@/lib/mock-data";
 import { Card } from "./ui";
 
 gsap.registerPlugin(useGSAP);
+
+const schedule = getTodayScheduleRows().filter((item) => item.status !== "completed");
 
 export function Welcome() {
   const root = useRef<HTMLDivElement>(null);
@@ -52,7 +60,10 @@ export function Welcome() {
   // Quote rotation
   useEffect(() => {
     if (paused) return;
-    const id = setInterval(() => setQi((i) => (i + 1) % quotes.length), 6000);
+    const id = setInterval(
+      () => setQi((i) => (i + 1) % motivationalQuotes.length),
+      6000,
+    );
     return () => clearInterval(id);
   }, [paused]);
 
@@ -71,7 +82,12 @@ export function Welcome() {
     { scope: root, dependencies: [qi] },
   );
 
-  const name = "Aarav Sharma";
+  const name = studentProfile.name;
+  const currentDate = formatMockDate(
+    MOCK_TODAY,
+    { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+    "en-GB",
+  );
 
   return (
     <Card className="p-5 sm:p-7" lift={2} id="welcome">
@@ -103,15 +119,16 @@ export function Welcome() {
             <span className="grid size-8 place-items-center rounded-lg border border-line bg-white text-ink">
               <CalendarDays className="size-4" />
             </span>
-            <p className="text-[13.5px] font-bold">Monday, 25 August 2026</p>
+            <p className="text-[13.5px] font-bold">{currentDate}</p>
           </div>
           <p className="mt-3 text-[13px] font-bold">Today&apos;s Schedule</p>
           <div className="relative mt-2.5 space-y-2">
             <span className="sched-line absolute top-3 bottom-3 left-[4.5px] w-px bg-gradient-to-b from-[#ec3b78]/40 via-[#3a6df0]/40 to-[#1fa971]/40" />
             {schedule.map((s, i) => (
               <div
-                key={s.subject}
-                className="sched-row group/s flex cursor-default items-center gap-3 rounded-lg py-0.5 text-[12.5px] transition-transform duration-300 hover:translate-x-1"
+                key={s.id}
+                aria-label={`${s.subject}, ${s.startTime}, ${s.status === "in-progress" ? "in progress" : "up next"}`}
+                className="sched-row group/s flex items-center gap-2.5 rounded-lg py-0.5 text-[12.5px] transition-transform duration-300 hover:translate-x-1"
               >
                 <span className="relative grid size-2.5 place-items-center">
                   {i === 0 && (
@@ -125,19 +142,33 @@ export function Welcome() {
                     style={{ background: s.color }}
                   />
                 </span>
-                <span className="w-[68px] font-bold tabular-nums">{s.time}</span>
-                <span className="font-medium text-ink/80 transition-colors group-hover/s:text-ink">
+                <span className="w-[68px] shrink-0 font-bold tabular-nums">{s.startTime}</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-ink/80 transition-colors group-hover/s:text-ink">
                   {s.subject}
+                </span>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                    s.status === "in-progress"
+                      ? "bg-[#dcf5e8] text-[#17915f]"
+                      : "bg-[#e4ecff] text-[#2f5fe0]"
+                  }`}
+                >
+                  {s.status === "in-progress" ? "Live" : "Next"}
                 </span>
               </div>
             ))}
+            {!schedule.length && (
+              <p role="status" className="rounded-lg bg-[#f4f6fd] px-3 py-3 text-[12px] text-muted">
+                No more classes scheduled today.
+              </p>
+            )}
           </div>
         </div>
 
         {/* Quote */}
         <div className="lg:pl-7">
           <button
-            onClick={() => setQi((i) => (i + 1) % quotes.length)}
+            onClick={() => setQi((i) => (i + 1) % motivationalQuotes.length)}
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
             title="Click for another quote"
@@ -153,10 +184,10 @@ export function Welcome() {
               ref={quoteRef}
               className="relative mt-5 max-w-[260px] text-[19px] leading-snug font-semibold text-ink"
             >
-              {quotes[qi]}
+              {motivationalQuotes[qi]}
             </p>
             <span className="absolute right-4 bottom-3 flex gap-1">
-              {quotes.map((_, i) => (
+              {motivationalQuotes.map((_, i) => (
                 <span
                   key={i}
                   className={`h-1 rounded-full bg-brand transition-all duration-500 ${

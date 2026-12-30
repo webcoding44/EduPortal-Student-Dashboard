@@ -4,10 +4,22 @@ import { useMemo, useRef, useState, type MouseEvent } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ChartColumn, ChevronDown } from "lucide-react";
-import { months, semesters } from "./data";
+import {
+  getSubjectPerformance,
+  performanceMonths,
+  semesterPerformance,
+  studentProfile,
+} from "@/lib/mock-data";
 import { Card, CardHeader } from "./ui";
 
 gsap.registerPlugin(useGSAP);
+
+const months = performanceMonths;
+const semesters = semesterPerformance;
+const initialSemesterIndex = Math.max(
+  0,
+  semesters.findIndex((semester) => semester.id === studentProfile.currentSemester),
+);
 
 /* ---------- chart geometry ---------- */
 const N = months.length;
@@ -80,7 +92,7 @@ const gradeStyles = {
 } as const;
 
 export function Performance() {
-  const [sem, setSem] = useState(0);
+  const [sem, setSem] = useState(initialSemesterIndex);
   const [active, setActive] = useState(N - 1);
 
   const wrap = useRef<HTMLDivElement>(null);
@@ -90,12 +102,12 @@ export function Performance() {
   const tipRef = useRef<SVGGElement>(null);
   const crossRef = useRef<SVGLineElement>(null);
   const dotRefs = useRef<(SVGCircleElement | null)[]>([]);
-  const cur = useRef<number[]>([...semesters[0].values]);
+  const cur = useRef<number[]>([...semesters[initialSemesterIndex].values]);
   const activeRef = useRef(N - 1);
   const firstSem = useRef(true);
   const firstActive = useRef(true);
 
-  const initial = useMemo(() => buildPaths(semesters[0].values), []);
+  const initial = useMemo(() => buildPaths(semesters[initialSemesterIndex].values), []);
 
   const draw = (vals: number[]) => {
     const { pts, line, area } = buildPaths(vals);
@@ -203,7 +215,7 @@ export function Performance() {
   };
 
   const data = semesters[sem];
-  const grades = Object.entries(data.grades) as [keyof typeof gradeStyles, number][];
+  const subjectPerformance = getSubjectPerformance(data.id);
 
   return (
     <Card id="performance" lift={3} className="p-5">
@@ -331,23 +343,45 @@ export function Performance() {
           </g>
         </svg>
 
-        {/* Grades */}
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {grades.map(([g, n]) => (
-            <div
-              key={g}
-              className={`grade-chip group/g flex cursor-default items-center gap-2 rounded-xl px-2.5 py-2 transition-transform duration-300 hover:-translate-y-1 hover:shadow-md ${gradeStyles[g].wrap}`}
-            >
-              <span
-                className={`grid size-8 place-items-center rounded-lg text-[16px] font-extrabold transition-transform duration-500 group-hover/g:rotate-[-10deg] group-hover/g:scale-110 ${gradeStyles[g].tile}`}
-              >
-                {g}
-              </span>
-              <span key={`${sem}-${n}`} className="pop-in text-[11.5px] font-semibold whitespace-nowrap text-ink/80">
-                {n} {n === 1 ? "Subject" : "Subjects"}
-              </span>
+        <div className="mt-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[12px] font-bold text-ink">Subject performance</p>
+            <p className="text-[10.5px] font-medium text-muted">Latest semester results</p>
+          </div>
+          {subjectPerformance.length ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {subjectPerformance.map((result) => (
+                <div
+                  key={result.subjectId}
+                  className={`grade-chip flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 ${gradeStyles[result.grade].wrap}`}
+                >
+                  <span
+                    className={`grid size-8 shrink-0 place-items-center rounded-lg text-[15px] font-extrabold ${gradeStyles[result.grade].tile}`}
+                  >
+                    {result.grade}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[11px] font-semibold text-ink">{result.subject}</p>
+                      <span className="shrink-0 text-[11px] font-extrabold text-ink">
+                        {result.percentage}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/70">
+                      <div
+                        className="h-full rounded-full bg-brand"
+                        style={{ width: `${result.percentage}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : (
+            <p role="status" className="rounded-xl bg-[#f4f6fd] px-3 py-4 text-center text-xs text-muted">
+              No subject results are available for this semester yet.
+            </p>
+          )}
         </div>
       </div>
     </Card>

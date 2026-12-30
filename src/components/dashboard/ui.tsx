@@ -4,6 +4,7 @@ import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "re
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ArrowRight, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 
 gsap.registerPlugin(useGSAP);
 
@@ -117,6 +118,7 @@ export function CardHeader({
   tone,
   title,
   action,
+  href,
   onAction,
   right,
 }: {
@@ -124,6 +126,7 @@ export function CardHeader({
   tone: Tone;
   title: string;
   action?: string;
+  href?: string;
   onAction?: () => void;
   right?: ReactNode;
 }) {
@@ -134,7 +137,16 @@ export function CardHeader({
         <h3 className="truncate text-[15px] font-bold text-ink">{title}</h3>
       </div>
       {right}
-      {action && (
+      {action && href && (
+        <Link
+          href={href}
+          className="group/link inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12.5px] font-bold text-[#2f5fe0] transition hover:bg-[#e8eefe]"
+        >
+          {action}
+          <ArrowRight className="size-3.5 transition-transform duration-300 group-hover/link:translate-x-1" />
+        </Link>
+      )}
+      {action && !href && (
         <button
           onClick={onAction}
           className="group/link inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12.5px] font-bold text-[#2f5fe0] transition hover:bg-[#e8eefe]"
@@ -181,7 +193,11 @@ export function CountUp({
         },
       });
     },
-    { scope: ref },
+    {
+      scope: ref,
+      dependencies: [to, suffix, delay, duration],
+      revertOnUpdate: true,
+    },
   );
 
   return (

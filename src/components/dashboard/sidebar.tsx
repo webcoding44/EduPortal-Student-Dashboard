@@ -1,26 +1,34 @@
 "use client";
 
 import { useCallback, useRef } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { Flame, GraduationCap } from "lucide-react";
-import { navItems } from "./data";
+import {
+  getUnreadMessageCount,
+  getWeeklyLearningActivity,
+  studentProfile,
+} from "@/lib/mock-data";
+import { useMessageRecords } from "@/lib/mock-data/message-state";
+import { navItems } from "@/components/layout/navigation-data";
 
 gsap.registerPlugin(useGSAP);
 
 export function Sidebar({
-  active,
-  onSelect,
+  activeHref,
   open,
   onClose,
 }: {
-  active: string;
-  onSelect: (label: string) => void;
+  activeHref: string;
   open: boolean;
   onClose: () => void;
 }) {
   const root = useRef<HTMLElement>(null);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const weeklyActivity = getWeeklyLearningActivity();
+  const messageRecords = useMessageRecords();
+  const unreadMessages = getUnreadMessageCount(studentProfile.id, messageRecords);
+  const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const pillRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const ghostShown = useRef(false);
@@ -28,7 +36,7 @@ export function Sidebar({
 
   const place = useCallback(
     (animate: boolean) => {
-      const i = navItems.findIndex((n) => n.label === active);
+      const i = navItems.findIndex((n) => n.href === activeHref);
       const el = itemRefs.current[i];
       if (!el || !pillRef.current) return;
       gsap.to(pillRef.current, {
@@ -39,7 +47,7 @@ export function Sidebar({
         overwrite: "auto",
       });
     },
-    [active],
+    [activeHref],
   );
 
   useGSAP(
@@ -50,7 +58,7 @@ export function Sidebar({
       window.addEventListener("resize", onResize);
       return () => window.removeEventListener("resize", onResize);
     },
-    { scope: root, dependencies: [active] },
+    { scope: root, dependencies: [activeHref] },
   );
 
   // Flame + streak ambient animation
@@ -110,14 +118,20 @@ export function Sidebar({
 
   return (
     <>
-      <div
+      <button
+        type="button"
+        aria-label="Close navigation"
         onClick={onClose}
+        aria-hidden={!open}
+        tabIndex={open ? 0 : -1}
         className={`fixed inset-0 z-40 bg-ink/50 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
       <aside
         ref={root}
+        id="primary-navigation"
+        aria-label="Primary navigation"
         className={`fixed inset-y-0 left-0 z-50 flex w-[216px] flex-col bg-gradient-to-b from-[#1d2646] via-[#1a2340] to-[#141b34] shadow-2xl shadow-ink/30 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -127,12 +141,16 @@ export function Sidebar({
         <div className="pointer-events-none absolute bottom-10 -right-20 size-56 rounded-full bg-indigo-500/10 blur-3xl" />
 
         {/* Logo */}
-        <div className="sb-logo relative flex items-center gap-3 px-5 pt-6 pb-7">
+        <Link
+          href="/"
+          onClick={onClose}
+          className="sb-logo relative flex items-center gap-3 px-5 pt-6 pb-7"
+        >
           <span className="grid size-10 place-items-center rounded-xl bg-white text-sidebar shadow-lg shadow-black/20 transition-transform duration-500 hover:rotate-[-10deg] hover:scale-110">
             <GraduationCap className="size-6" strokeWidth={2.2} />
           </span>
           <span className="text-[19px] font-extrabold tracking-tight text-white">EduPortal</span>
-        </div>
+        </Link>
 
         {/* Nav */}
         <nav
@@ -149,16 +167,18 @@ export function Sidebar({
             className="sb-pill pointer-events-none absolute top-0 left-0 z-0 h-11 w-full rounded-xl bg-gradient-to-r from-[#f2467f] to-[#e92e6a] shadow-[0_10px_24px_-6px_rgba(236,59,120,0.65)]"
           />
           {navItems.map((item, i) => {
-            const isActive = item.label === active;
+            const isActive = item.href === activeHref;
             const Icon = item.icon;
+            const badge = item.href === "/messages" ? unreadMessages : item.badge;
             return (
-              <button
+              <Link
+                href={item.href}
                 key={item.label}
                 ref={(el) => {
                   itemRefs.current[i] = el;
                 }}
                 onMouseEnter={() => hoverIn(i)}
-                onClick={() => onSelect(item.label)}
+                onClick={onClose}
                 aria-current={isActive ? "page" : undefined}
                 className={`sb-item relative z-10 flex h-11 w-full items-center gap-3 rounded-xl px-4 text-left text-[13.5px] font-semibold transition-colors duration-300 ${
                   isActive ? "text-white" : "text-slate-300/90 hover:text-white"
@@ -166,13 +186,13 @@ export function Sidebar({
               >
                 <Icon className="size-[18px] shrink-0" strokeWidth={2.1} />
                 <span>{item.label}</span>
-                {item.badge && !isActive && (
+                {badge !== undefined && badge > 0 && !isActive && (
                   <span className="relative ml-auto grid size-5 place-items-center rounded-full bg-brand text-[10px] font-bold text-white">
                     <span className="ping-soft absolute inset-0 rounded-full bg-brand" />
-                    <span className="relative">{item.badge}</span>
+                    <span className="relative">{badge}</span>
                   </span>
                 )}
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -184,19 +204,32 @@ export function Sidebar({
               <Flame className="flame size-5" fill="currentColor" />
             </span>
             <div>
-              <p className="text-[13px] leading-tight font-bold text-white">12-day streak</p>
+              <p className="text-[13px] leading-tight font-bold text-white">
+                {studentProfile.learningStreakDays}-day streak
+              </p>
               <p className="text-[11px] text-slate-400">Keep it burning!</p>
             </div>
           </div>
           <div className="mt-3.5 flex items-center justify-between">
-            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-              <div key={i} className="flex flex-col items-center gap-1">
+            {weeklyActivity.map((day) => (
+              <div key={day.date} className="flex flex-col items-center gap-1">
                 <span
+                  title={
+                    day.isFuture
+                      ? `${day.weekday}: upcoming`
+                      : `${day.weekday}: ${day.minutes} minutes of learning`
+                  }
                   className={`streak-dot size-2.5 rounded-full ${
-                    i < 5 ? "bg-gradient-to-br from-orange-300 to-brand" : "bg-white/15"
+                    day.minutes
+                      ? "bg-gradient-to-br from-orange-300 to-brand"
+                      : day.isFuture
+                        ? "border border-white/30 bg-transparent"
+                        : "bg-white/15"
                   }`}
                 />
-                <span className="text-[9px] font-semibold text-slate-500">{d}</span>
+                <span className="text-[9px] font-semibold text-slate-500">
+                  {day.weekday.slice(0, 1)}
+                </span>
               </div>
             ))}
           </div>
